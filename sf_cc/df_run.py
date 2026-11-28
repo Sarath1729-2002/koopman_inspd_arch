@@ -21,7 +21,8 @@ if __name__ == '__main__':
         f = os.path.join(out, f'{idx:04d}.json')
         if os.path.exists(f) and not a.smoke:
             continue
-        tmp = os.path.join(out, f'_tmp_{idx}'); os.makedirs(tmp, exist_ok=True)
+        # scratch on the node's local disk (home/project NFS gave an I/O error deleting it)
+        tmp = os.path.join(os.environ.get('SLURM_TMPDIR') or out, f'df_tmp_{idx}'); os.makedirs(tmp, exist_ok=True)
         pf = os.path.join(tmp, 'prompt.txt'); open(pf, 'w', encoding='utf-8').write(ext[idx] + '\n')
         n_lat = 21 if a.smoke else a.latents
         cmd = [sys.executable, os.path.join(root, 'sf_cc', 'df_launch.py'), '--config_path', a.config, '--output_folder', tmp,
@@ -32,7 +33,8 @@ if __name__ == '__main__':
         mp4s = glob.glob(os.path.join(tmp, '*.mp4'))
         if r.returncode or not mp4s:
             print(f'[deepforcing] prompt {idx} FAILED (exit {r.returncode})', flush=True); sys.exit(1)
-        shutil.move(mp4s[0], os.path.join(out, f'{idx:04d}.mp4')); shutil.rmtree(tmp)
+        print(f'[deepforcing] prompt {idx} generated in {time.time() - t0:.0f}s', flush=True)
+        shutil.move(mp4s[0], os.path.join(out, f'{idx:04d}.mp4')); shutil.rmtree(tmp, ignore_errors=True)
         json.dump({'arm': 'deepforcing', 'idx': idx, 'prompt': short[idx], 'latents': n_lat, 'gen_seconds': time.time() - t0,
                    'config': a.config, 'shift': []}, open(f, 'w'))
         print(f'[deepforcing] prompt {idx} done in {time.time() - t0:.0f}s', flush=True)
