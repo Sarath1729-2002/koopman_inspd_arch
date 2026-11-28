@@ -39,6 +39,15 @@ the old scene, so it locked the old prompt in). Delayed refresh rfN: corrections
 refreshed. Fixed before the run (prompts 8-15):
   CC6 some delayed-refresh arm (adp3_cache_rf8 / adp3_cache_rf16 / adp2_cache_rf8) follows the new prompt no worse than
       sink only (CLIP to the 2nd prompt, last 30 s, CI lower > -1) AND keeps end-of-video aesthetic gain (CI > 0)
+Complementarity with Deep Forcing (Nov 28; same prompts 32-47; fixed before the run):
+  ST1 stacking our correction INSIDE Deep Forcing (deepforcing_adp3_cache) beats Deep Forcing alone on subject
+      consistency (CI > 0), without losing colour stability (CI lower > -3), keeping motion (dynamic >= 0.8 x Deep
+      Forcing's) and with no seam
+  ST2 the stack beats our method alone (sink3_adp3_cache) on colour stability, CI > 0
+  ST3 in our pipeline, Deep Forcing's sink size + our correction (sink10_adp3_cache) beats Deep Forcing on colour
+      stability AND subject consistency, both CI > 0
+  Reported: sink10 alone vs Deep Forcing (how much of Deep Forcing is its larger sink), frame-to-frame similarity
+  (adj, to tell real motion from jitter), and a per-metric winner table across sink3_adp3_cache / deepforcing / stack.
 Writes results_split/BENCH.md + bench.json"""
 import glob, json, os, numpy as np
 
@@ -52,13 +61,15 @@ GROUPS = [('CausVid 4 min', 'results_sf_long', 'causvid_sink3', ['causvid_sink3_
           ('Self-Forcing 120 s, fresh prompts', 'results_sf_anchor2', 'sink3', ['sink3_adp1', 'sink3_adp2', 'sink3_adp3', 'sink3_adt2', 'sink3_adp2_reenc2_cache']),
           ('CausVid 120 s, fresh prompts', 'results_sf_anchor2', 'causvid_sink3', ['causvid_sink3_adp2', 'causvid_sink3_adp2_reenc2_cache']),
           ('Self-Forcing 120 s, prompt switch', 'results_sf_switch', 'sink3_sw', ['sink3_adp2_sw', 'sink3_adp2_sw_rf'])]
-GROUPS += [('Self-Forcing 120 s, third set', 'results_sf_anchor3', 'sink3', ['sink3_adp2_cache', 'sink3_adp3_cache', 'deepforcing']),
+GROUPS += [('Self-Forcing 120 s, third set', 'results_sf_anchor3', 'sink3', ['sink3_adp2_cache', 'sink3_adp3_cache', 'deepforcing',
+                                                                             'deepforcing_adp3_cache', 'sink10', 'sink10_adp3_cache']),
            ('CausVid 120 s, third set', 'results_sf_anchor3', 'causvid_sink3', ['causvid_sink3_adp2_cache', 'causvid_sink3_adp3_cache'])]
 GROUPS[0][3].extend(['causvid_sink3_adp2', 'causvid_sink3_adp3_cache']); GROUPS[1][3].extend(['sink3_adp2', 'sink3_adp3_cache'])
 GROUPS[8][3].extend(['sink3_adp3_cache_sw_rf', 'sink3_adp3_cache_sw_rf8', 'sink3_adp3_cache_sw_rf16', 'sink3_adp2_cache_sw_rf8'])
-KEYS = ['subject', 'aes', 'aes_last', 'dynamic', 'colour', 'motion', 'seam', 'clip_late', 'clip2_late']
+KEYS = ['subject', 'aes', 'aes_last', 'dynamic', 'colour', 'motion', 'seam', 'clip_late', 'clip2_late', 'adj']
 NAMES = ['subject consistency', 'aesthetic', 'aesthetic last 10 s', 'dynamic', 'colour drift score', 'motion drift score',
-         'seam (adj. sim. at corrected - other chunk boundaries)', 'CLIP last 30 s', 'CLIP to 2nd prompt, last 30 s']
+         'seam (adj. sim. at corrected - other chunk boundaries)', 'CLIP last 30 s', 'CLIP to 2nd prompt, last 30 s',
+         'frame-to-frame similarity x100']
 
 
 def hue_hist(frames):
@@ -114,7 +125,7 @@ def video_scores(mj, old=None):
     late = t[:len(cl)] >= T - 30
     return {'subject': 100 * float(((df[:n] + da[:n]) / 2).mean()), 'aes': float(ae.mean()), 'aes_last': float(ae[t[:len(ae)] >= T - 10].mean()),
             'dynamic': float(fl.mean()), 'motion': 100 * float(min(f1, f2) / max(f1, f2, 1e-9)),
-            'seam': seam(t[:len(da)], da), 'clip_late': float(cl[late].mean()), 'clip2_late': float(np.nanmean(c2[late])) if np.isfinite(c2).any() else float('nan'),
+            'seam': seam(t[:len(da)], da), 'adj': 100 * float(da.mean()), 'clip_late': float(cl[late].mean()), 'clip2_late': float(np.nanmean(c2[late])) if np.isfinite(c2).any() else float('nan'),
             'colour': old['colour'] if old and 'colour' in old else colour_score(mj.replace('.metrics.json', '.mp4'))}
 
 
@@ -208,6 +219,35 @@ if __name__ == '__main__':
         c3['CC4'] = bool(ok3(lS, 'sink3_adp3_cache'))
     if swg in res and 'sink3_adp3_cache_sw_rf' in res[swg]:
         c3['CC5'] = bool(res[swg]['sink3_adp3_cache_sw_rf']['clip2_late'][1] > -1)
+    c4 = {}
+    if t3 in PV:
+        P3 = PV[t3]
+        def pdiff(a, b, k):
+            ids = sorted(set(P3[a]) & set(P3[b])); return boot([P3[a][i][k] - P3[b][i][k] for i in ids])
+        if 'deepforcing_adp3_cache' in P3 and 'deepforcing' in P3:
+            d_sub, d_col = pdiff('deepforcing_adp3_cache', 'deepforcing', 'subject'), pdiff('deepforcing_adp3_cache', 'deepforcing', 'colour')
+            dyn_ok = np.nanmean([r['dynamic'] for r in P3['deepforcing_adp3_cache'].values()]) >= 0.8 * np.nanmean([r['dynamic'] for r in P3['deepforcing'].values()])
+            c4['ST1'] = bool(d_sub[1] > 0 and d_col[1] > -3 and dyn_ok and res[t3]['deepforcing_adp3_cache']['seam'][1] > -0.01)
+            if 'sink3_adp3_cache' in P3:
+                c4['ST2'] = bool(pdiff('deepforcing_adp3_cache', 'sink3_adp3_cache', 'colour')[1] > 0)
+        if 'sink10_adp3_cache' in P3 and 'deepforcing' in P3:
+            c4['ST3'] = bool(pdiff('sink10_adp3_cache', 'deepforcing', 'colour')[1] > 0 and pdiff('sink10_adp3_cache', 'deepforcing', 'subject')[1] > 0)
+        # complementarity: per-metric means of the three methods, and the stack's paired edge over each part
+        trio = [a for a in ('sink3_adp3_cache', 'deepforcing', 'deepforcing_adp3_cache', 'sink10', 'sink10_adp3_cache') if a in P3]
+        if len(trio) >= 2:
+            ks = ['subject', 'aes_last', 'dynamic', 'colour', 'motion', 'clip_late', 'adj']
+            L += ['', '## Complementarity: method means (prompts 32-47, 120 s)', '', '| method | ' + ' | '.join(NAMES[KEYS.index(k)] for k in ks) + ' |',
+                  '|---|' + '---|' * len(ks)]
+            for a in ['sink3'] + trio:
+                L.append(f'| {a} | ' + ' | '.join(f"{np.nanmean([r[k] for r in P3[a].values()]):.3f}" for k in ks) + ' |')
+            if 'deepforcing_adp3_cache' in P3:
+                L += ['', '## The stack minus each part (paired by prompt)', '', '| vs | ' + ' | '.join(NAMES[KEYS.index(k)] for k in ks) + ' |', '|---|' + '---|' * len(ks)]
+                for b in ('deepforcing', 'sink3_adp3_cache'):
+                    if b in P3:
+                        L.append(f'| {b} | ' + ' | '.join('{0:+.3f} [{1:+.3f}, {2:+.3f}]'.format(*pdiff('deepforcing_adp3_cache', b, k)) for k in ks) + ' |')
+    if c4:
+        res['criteria_stack'] = c4
+        L += ['', '## Pre-registered (complementarity)', ''] + [f'- {k}: {"PASS" if v else "FAIL"}' for k, v in c4.items()]
     if c3:
         res['criteria_third'] = c3
         L += ['', '## Pre-registered (third confirmation)', ''] + [f'- {k}: {"PASS" if v else "FAIL"}' for k, v in c3.items()]
