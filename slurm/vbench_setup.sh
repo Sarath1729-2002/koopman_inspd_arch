@@ -30,7 +30,8 @@ python -c "import open_clip" 2>/dev/null || { pip install -q "open_clip_torch<2.
 export PYTHONPATH=$PWD/ext/VBench${PYTHONPATH:+:$PYTHONPATH}
 step "import check"
 python - <<'PY'
-import importlib
+import importlib, torchvision.io as tio
+tio.write_video = getattr(tio, 'write_video', lambda *a, **k: None)   # the job installs a real writer (vb_launch.py)
 for m in ('torch', 'decord', 'clip', 'pyiqa', 'scenedetect', 'moviepy.editor', 'dreamsim', 'easydict', 'timm', 'open_clip', 'vbench', 'vbench2_beta_long'):
     try:
         importlib.import_module(m); print('  OK', m)
@@ -39,7 +40,9 @@ for m in ('torch', 'decord', 'clip', 'pyiqa', 'scenedetect', 'moviepy.editor', '
 PY
 step "model weights (to $VB_ROOT/cache, DreamSim, DINOv2)"
 export VBENCH_CACHE_DIR=$VB_ROOT/cache TORCH_HOME=$VB_ROOT/torch
-python - <<'PY'
+# VBench-Long loads DreamSim from ~/.cache: vb_launch.py points HOME at $VB_ROOT/home, so prefetch there too
+export VB_HOME=$VB_ROOT/home; mkdir -p $VB_HOME/.cache
+HOME=$VB_HOME python - <<'PY'
 import torch; torch.cuda.current_device = lambda: 0
 from vbench.utils import init_submodules, CACHE_DIR
 dims = ['subject_consistency', 'background_consistency', 'motion_smoothness', 'dynamic_degree', 'aesthetic_quality', 'imaging_quality']
@@ -49,7 +52,8 @@ except Exception as e:
     print('  FAILED vbench weights ->', repr(e)[:200])
 try:
     from dreamsim import dreamsim
-    dreamsim(pretrained=True, cache_dir=CACHE_DIR + '/dreamsim', device='cpu'); print('  OK dreamsim')
+    import os
+    dreamsim(pretrained=True, cache_dir=os.path.expanduser('~/.cache'), device='cpu'); print('  OK dreamsim')
 except Exception as e:
     print('  FAILED dreamsim ->', repr(e)[:200])
 try:

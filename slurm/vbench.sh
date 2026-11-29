@@ -15,7 +15,7 @@ unset VIRTUAL_ENV PYTHONHOME; PATH=$(echo "$PATH" | tr ':' '\n' | grep -v '/venv
 module load gcc arrow python/3.11 cuda opencv
 VB_ROOT=${VB_ROOT:-${SCRATCH:-/scratch/$USER}/vbench}; W=$VB_ROOT/work   # videos + split clips on scratch (home quota)
 source $VB_ROOT/venv/bin/activate
-export VBENCH_CACHE_DIR=$VB_ROOT/cache TORCH_HOME=$VB_ROOT/torch HF_HUB_OFFLINE=1 PYTHONWARNINGS=ignore OMP_NUM_THREADS=8
+export VBENCH_CACHE_DIR=$VB_ROOT/cache TORCH_HOME=$VB_ROOT/torch VB_HOME=$VB_ROOT/home HF_HUB_OFFLINE=1 PYTHONWARNINGS=ignore OMP_NUM_THREADS=8
 ARMS=${ARMS:-"sink3 sink3_adp3_cache deepforcing deepforcing_adp3_cache causvid_sink3 causvid_sink3_adp3_cache"}
 SRC=${SRC:-results_sf_anchor3}
 DIMS="subject_consistency background_consistency motion_smoothness dynamic_degree aesthetic_quality imaging_quality"

@@ -1,6 +1,8 @@
 """Runs VBench-Long's eval_long.py with a torchvision write_video shim (removed in torchvision >= 0.24; VBench-Long
 uses it to write the split clips). VBench's own code is not modified.  Usage: python sf_cc/vb_launch.py <eval_long args>"""
 import os, runpy, sys
+if os.environ.get('VB_HOME'):   # VBench-Long hard-codes DreamSim's cache to ~/.cache: same dir the setup prefetched into
+    os.environ['HOME'] = os.environ['VB_HOME']
 from fractions import Fraction
 import numpy as np, torch
 import torchvision.io as tio
