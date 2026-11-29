@@ -23,11 +23,15 @@ step "VBench-Long dependencies"
 for p in "numpy<2" decord openai-clip pyiqa scenedetect "moviepy<2" dreamsim easydict "timm>=0.9,<=1.0.12" scipy pyyaml omegaconf av tqdm; do
   pip install -q "$p" && echo "  OK $p" || echo "  FAILED $p"
 done
-pip install -q --no-deps --no-build-isolation -e ext/VBench && echo "  OK vbench (editable, no deps)" || echo "  FAILED vbench"
+# vbench is NOT pip-installed: its setup.py demands a visible GPU (login node has none). The code is used from
+# ext/VBench via sys.path (vb_launch.py does the same in the job).
+pip uninstall -q -y vbench 2>/dev/null
+python -c "import open_clip" 2>/dev/null || { pip install -q "open_clip_torch<2.30" && echo "  OK open_clip_torch<2.30 (fits timm 1.0.12)"; }
+export PYTHONPATH=$PWD/ext/VBench${PYTHONPATH:+:$PYTHONPATH}
 step "import check"
 python - <<'PY'
 import importlib
-for m in ('torch', 'decord', 'clip', 'pyiqa', 'scenedetect', 'moviepy.editor', 'dreamsim', 'easydict', 'timm', 'vbench'):
+for m in ('torch', 'decord', 'clip', 'pyiqa', 'scenedetect', 'moviepy.editor', 'dreamsim', 'easydict', 'timm', 'open_clip', 'vbench', 'vbench2_beta_long'):
     try:
         importlib.import_module(m); print('  OK', m)
     except Exception as e:
