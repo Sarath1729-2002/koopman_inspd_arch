@@ -26,8 +26,11 @@ def load(arm):
                     continue
                 m = re.search(r'(\d{4})', os.path.basename(str(e['video_path'])))
                 if m and isinstance(e.get('video_results'), (int, float)):
-                    out.setdefault(m.group(1), {}).setdefault(d, []).append(float(e['video_results']))
-    return {k: {d: float(np.mean(x)) for d, x in v.items()} for k, v in out.items()}
+                    y = float(e['video_results']) / (100. if d == 'imaging_quality' and e['video_results'] > 1.5 else 1.)
+                    lvl = 'clip' if 'filtered_clips' in str(e['video_path']) or 'split_clip' in str(e['video_path']) else 'long'
+                    out.setdefault(m.group(1), {}).setdefault(d, {}).setdefault(lvl, []).append(y)
+    # per long video: VBench-Long's own per-video score when present, else the mean over its clips
+    return {k: {d: float(np.mean(x.get('long') or x['clip'])) for d, x in v.items()} for k, v in out.items()}
 
 
 def boot(x):

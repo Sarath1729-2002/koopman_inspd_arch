@@ -1,16 +1,33 @@
-"""Runs VBench-Long's eval_long.py with the torchvision write_video shim (removed in torchvision >= 0.24; VBench-Long
-uses it to write the split clips). VBench's code is not modified.  Usage: python sf_cc/vb_launch.py <eval_long args>"""
+"""Runs VBench-Long's eval_long.py with a torchvision write_video shim (removed in torchvision >= 0.24; VBench-Long
+uses it to write the split clips). VBench's own code is not modified.  Usage: python sf_cc/vb_launch.py <eval_long args>"""
 import os, runpy, sys
+from fractions import Fraction
+import numpy as np, torch
+import torchvision.io as tio
+
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VB = os.path.join(REPO, 'ext', 'VBench')
 sys.path.insert(0, VB)
-import torchvision.io as tio
+
+
+def write_video(path, video, fps=16, **kw):
+    import av
+    x = video.detach().cpu() if torch.is_tensor(video) else torch.as_tensor(np.asarray(video))
+    x = x.clamp(0, 255).to(torch.uint8).numpy()   # [T, H, W, C]
+    with av.open(path, 'w') as c:
+        st = c.add_stream('libx264', rate=Fraction(fps).limit_denominator(1000))
+        st.width, st.height, st.pix_fmt = x.shape[2] // 2 * 2, x.shape[1] // 2 * 2, 'yuv420p'
+        st.options = {'crf': '18'}
+        for f in x:
+            f = np.ascontiguousarray(f[:st.height, :st.width])
+            for pk in st.encode(av.VideoFrame.from_ndarray(f, format='rgb24')):
+                c.mux(pk)
+        for pk in st.encode():
+            c.mux(pk)
+
+
 if not hasattr(tio, 'write_video'):
-    sys.path.insert(1, REPO)
-    import importlib.util
-    spec = importlib.util.spec_from_file_location('dfl', os.path.join(REPO, 'sf_cc', 'df_launch.py'))
-    src = open(spec.origin).read().split('if not hasattr(tio')[0]       # reuse the av writer defined there
-    g = {'__file__': spec.origin}; exec(compile(src.replace('sys.path.insert(0, os.getcwd()); sys.path.insert(1, REPO)', ''), spec.origin, 'exec'), g)
-    tio.write_video = g['write_video']
+    tio.write_video = write_video
 sys.argv = ['eval_long.py'] + sys.argv[1:]
+os.chdir(VB) if os.environ.get('VB_CHDIR') else None
 runpy.run_path(os.path.join(VB, 'vbench2_beta_long', 'eval_long.py'), run_name='__main__')
