@@ -78,11 +78,12 @@ if ADP > 0:
     _orig = _pl.CausalInferencePipeline.inference
 
     def _inference(self, *a, **k):
-        g = self.generator; self.generator = AnchorWrap(g, self)
+        # the pipeline is an nn.Module, which refuses non-Module attributes; swap the entry in _modules directly
+        g = self._modules['generator']; self._modules['generator'] = AnchorWrap(g, self)
         try:
             return _orig(self, *a, **k)
         finally:
-            self.generator = g
+            self._modules['generator'] = g
     _pl.CausalInferencePipeline.inference = _inference
     print(f'[df_launch] stacking anchor re-denoise (adp{ADP}, cache-only) on Deep Forcing', flush=True)
 sys.argv = ['inference.py'] + sys.argv[1:]
