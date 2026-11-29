@@ -41,7 +41,12 @@ PY
 step "model weights (to $VB_ROOT/cache, DreamSim, DINOv2)"
 export VBENCH_CACHE_DIR=$VB_ROOT/cache TORCH_HOME=$VB_ROOT/torch
 # VBench-Long loads DreamSim from ~/.cache: vb_launch.py points HOME at $VB_ROOT/home, so prefetch there too
-export VB_HOME=$VB_ROOT/home; mkdir -p $VB_HOME/.cache
+export VB_HOME=$VB_ROOT/home
+# DreamSim calls torch.hub.set_dir(~/.cache), while subject_consistency loads DINOv2 from $TORCH_HOME/hub: point both at
+# one folder (the one the first setup already filled) so whichever runs first, the weights are found offline
+mkdir -p $VB_ROOT/cache/dreamsim $VB_HOME $TORCH_HOME
+[ -L $VB_HOME/.cache ] || { rm -rf $VB_HOME/.cache; ln -s $VB_ROOT/cache/dreamsim $VB_HOME/.cache; }
+[ -L $TORCH_HOME/hub ] || { rm -rf $TORCH_HOME/hub; ln -s $VB_ROOT/cache/dreamsim $TORCH_HOME/hub; }
 HOME=$VB_HOME python - <<'PY'
 import torch; torch.cuda.current_device = lambda: 0
 from vbench.utils import init_submodules, CACHE_DIR

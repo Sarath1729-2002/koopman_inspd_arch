@@ -20,6 +20,7 @@ ARMS=${ARMS:-"sink3 sink3_adp3_cache deepforcing deepforcing_adp3_cache causvid_
 SRC=${SRC:-results_sf_anchor3}
 DIMS="subject_consistency background_consistency motion_smoothness dynamic_degree aesthetic_quality imaging_quality"
 mkdir -p logs/vbench results_vbench/out $W
+[ -L $VB_HOME/.cache ] && [ -L $TORCH_HOME/hub ] || { echo "run bash slurm/vbench_setup.sh first (cache links missing)"; exit 1; }
 echo "===== $(date '+%F %T') node $(hostname)"
 # smoke: one video, one cheap dimension
 rm -rf $W/smoke && mkdir -p $W/smoke/v && cp $SRC/sink3/0032.mp4 $W/smoke/v/
