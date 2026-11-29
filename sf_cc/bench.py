@@ -44,9 +44,9 @@ Complementarity with Deep Forcing (Nov 28; same prompts 32-47; fixed before the 
       consistency (CI > 0), without losing colour stability (CI lower > -3), keeping motion (dynamic >= 0.8 x Deep
       Forcing's) and with no seam
   ST2 the stack beats our method alone (sink3_adp3_cache) on colour stability, CI > 0
-  ST3 in our pipeline, Deep Forcing's sink size + our correction (sink10_adp3_cache) beats Deep Forcing on colour
+  ST3 in our pipeline, Deep Forcing-like sink size (9 frames = 3 chunks; 10 hung in Self-Forcing's cache) + our correction (sink9_adp3_cache) beats Deep Forcing on colour
       stability AND subject consistency, both CI > 0
-  Reported: sink10 alone vs Deep Forcing (how much of Deep Forcing is its larger sink), frame-to-frame similarity
+  Reported: sink9 alone vs Deep Forcing (how much of Deep Forcing is its larger sink), frame-to-frame similarity
   (adj, to tell real motion from jitter), and a per-metric winner table across sink3_adp3_cache / deepforcing / stack.
 Writes results_split/BENCH.md + bench.json"""
 import glob, json, os, numpy as np
@@ -62,7 +62,7 @@ GROUPS = [('CausVid 4 min', 'results_sf_long', 'causvid_sink3', ['causvid_sink3_
           ('CausVid 120 s, fresh prompts', 'results_sf_anchor2', 'causvid_sink3', ['causvid_sink3_adp2', 'causvid_sink3_adp2_reenc2_cache']),
           ('Self-Forcing 120 s, prompt switch', 'results_sf_switch', 'sink3_sw', ['sink3_adp2_sw', 'sink3_adp2_sw_rf'])]
 GROUPS += [('Self-Forcing 120 s, third set', 'results_sf_anchor3', 'sink3', ['sink3_adp2_cache', 'sink3_adp3_cache', 'deepforcing',
-                                                                             'deepforcing_adp3_cache', 'sink10', 'sink10_adp3_cache']),
+                                                                             'deepforcing_adp3_cache', 'sink9', 'sink9_adp3_cache']),
            ('CausVid 120 s, third set', 'results_sf_anchor3', 'causvid_sink3', ['causvid_sink3_adp2_cache', 'causvid_sink3_adp3_cache'])]
 GROUPS[0][3].extend(['causvid_sink3_adp2', 'causvid_sink3_adp3_cache']); GROUPS[1][3].extend(['sink3_adp2', 'sink3_adp3_cache'])
 GROUPS[8][3].extend(['sink3_adp3_cache_sw_rf', 'sink3_adp3_cache_sw_rf8', 'sink3_adp3_cache_sw_rf16', 'sink3_adp2_cache_sw_rf8'])
@@ -230,10 +230,10 @@ if __name__ == '__main__':
             c4['ST1'] = bool(d_sub[1] > 0 and d_col[1] > -3 and dyn_ok and res[t3]['deepforcing_adp3_cache']['seam'][1] > -0.01)
             if 'sink3_adp3_cache' in P3:
                 c4['ST2'] = bool(pdiff('deepforcing_adp3_cache', 'sink3_adp3_cache', 'colour')[1] > 0)
-        if 'sink10_adp3_cache' in P3 and 'deepforcing' in P3:
-            c4['ST3'] = bool(pdiff('sink10_adp3_cache', 'deepforcing', 'colour')[1] > 0 and pdiff('sink10_adp3_cache', 'deepforcing', 'subject')[1] > 0)
+        if 'sink9_adp3_cache' in P3 and 'deepforcing' in P3:
+            c4['ST3'] = bool(pdiff('sink9_adp3_cache', 'deepforcing', 'colour')[1] > 0 and pdiff('sink9_adp3_cache', 'deepforcing', 'subject')[1] > 0)
         # complementarity: per-metric means of the three methods, and the stack's paired edge over each part
-        trio = [a for a in ('sink3_adp3_cache', 'deepforcing', 'deepforcing_adp3_cache', 'sink10', 'sink10_adp3_cache') if a in P3]
+        trio = [a for a in ('sink3_adp3_cache', 'deepforcing', 'deepforcing_adp3_cache', 'sink9', 'sink9_adp3_cache') if a in P3]
         if len(trio) >= 2:
             ks = ['subject', 'aes_last', 'dynamic', 'colour', 'motion', 'clip_late', 'adj']
             L += ['', '## Complementarity: method means (prompts 32-47, 120 s)', '', '| method | ' + ' | '.join(NAMES[KEYS.index(k)] for k in ks) + ' |',
