@@ -20,7 +20,7 @@ pip install -q --upgrade pip
 step "torch + torchvision (cluster wheelhouse)"
 pip install -q torch torchvision && echo OK || echo FAILED
 step "VBench-Long dependencies"
-for p in "numpy<2" decord openai-clip pyiqa scenedetect "moviepy<2" dreamsim easydict "timm>=0.9,<=1.0.12" scipy pyyaml omegaconf av tqdm; do
+for p in "setuptools<81" "numpy<2" decord openai-clip pyiqa scenedetect "moviepy<2" dreamsim easydict "timm>=0.9,<=1.0.12" scipy pyyaml omegaconf av tqdm; do
   pip install -q "$p" && echo "  OK $p" || echo "  FAILED $p"
 done
 # vbench is NOT pip-installed: its setup.py demands a visible GPU (login node has none). The code is used from
