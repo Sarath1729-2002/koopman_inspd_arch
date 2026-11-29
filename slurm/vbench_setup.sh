@@ -8,17 +8,22 @@ module load gcc arrow python/3.11 opencv
 step() { echo "----- $1"; }
 step "clone VBench"
 [ -d ext/VBench ] || git clone -q https://github.com/Vchitect/VBench.git ext/VBench && echo OK
-step "venv ~/venvs/vbench"
-[ -d $HOME/venvs/vbench ] || python -m venv $HOME/venvs/vbench
-source $HOME/venvs/vbench/bin/activate
+# home quota is too small for a second torch: venv, pip cache and weights all live on scratch
+VB_ROOT=${VB_ROOT:-${SCRATCH:-/scratch/$USER}/vbench}
+step "clean the broken home venv + pip cache, then venv in $VB_ROOT"
+rm -rf $HOME/venvs/vbench $HOME/.cache/pip
+mkdir -p $VB_ROOT || { echo "FAILED cannot create $VB_ROOT (set VB_ROOT=<dir with space>)"; exit 1; }
+export PIP_CACHE_DIR=$VB_ROOT/pipcache TMPDIR=$VB_ROOT/tmp; mkdir -p $TMPDIR
+[ -d $VB_ROOT/venv ] || python -m venv $VB_ROOT/venv
+source $VB_ROOT/venv/bin/activate
 pip install -q --upgrade pip
 step "torch + torchvision (cluster wheelhouse)"
 pip install -q torch torchvision && echo OK || echo FAILED
 step "VBench-Long dependencies"
-for p in "numpy<2" decord openai-clip pyiqa "scenedetect[opencv]" "moviepy<2" dreamsim easydict "timm>=0.9,<=1.0.12" scipy pyyaml omegaconf av tqdm; do
+for p in "numpy<2" decord openai-clip pyiqa scenedetect "moviepy<2" dreamsim easydict "timm>=0.9,<=1.0.12" scipy pyyaml omegaconf av tqdm; do
   pip install -q "$p" && echo "  OK $p" || echo "  FAILED $p"
 done
-pip install -q --no-deps -e ext/VBench && echo "  OK vbench (editable, no deps)" || echo "  FAILED vbench"
+pip install -q --no-deps --no-build-isolation -e ext/VBench && echo "  OK vbench (editable, no deps)" || echo "  FAILED vbench"
 step "import check"
 python - <<'PY'
 import importlib
@@ -28,8 +33,8 @@ for m in ('torch', 'decord', 'clip', 'pyiqa', 'scenedetect', 'moviepy.editor', '
     except Exception as e:
         print('  FAILED', m, '->', repr(e)[:150])
 PY
-step "model weights (to ~/.cache/vbench, DreamSim, DINOv2)"
-export VBENCH_CACHE_DIR=$HOME/.cache/vbench TORCH_HOME=${TORCH_HOME:-$HOME/.cache/torch}
+step "model weights (to $VB_ROOT/cache, DreamSim, DINOv2)"
+export VBENCH_CACHE_DIR=$VB_ROOT/cache TORCH_HOME=$VB_ROOT/torch
 python - <<'PY'
 import torch; torch.cuda.current_device = lambda: 0
 from vbench.utils import init_submodules, CACHE_DIR
@@ -48,4 +53,6 @@ try:
 except Exception as e:
     print('  FAILED dinov2 ->', repr(e)[:200])
 PY
+rm -rf $TMPDIR $PIP_CACHE_DIR
+du -sh $VB_ROOT 2>/dev/null
 echo "----- done: paste any FAILED lines"

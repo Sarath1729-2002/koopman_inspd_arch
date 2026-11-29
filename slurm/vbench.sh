@@ -13,26 +13,28 @@ set -uo pipefail
 cd "$SLURM_SUBMIT_DIR"
 unset VIRTUAL_ENV PYTHONHOME; PATH=$(echo "$PATH" | tr ':' '\n' | grep -v '/venvs/' | paste -sd: -)
 module load gcc arrow python/3.11 cuda opencv
-source $HOME/venvs/vbench/bin/activate
-export VBENCH_CACHE_DIR=$HOME/.cache/vbench TORCH_HOME=${TORCH_HOME:-$HOME/.cache/torch} HF_HUB_OFFLINE=1 PYTHONWARNINGS=ignore OMP_NUM_THREADS=8
+VB_ROOT=${VB_ROOT:-${SCRATCH:-/scratch/$USER}/vbench}; W=$VB_ROOT/work   # videos + split clips on scratch (home quota)
+source $VB_ROOT/venv/bin/activate
+export VBENCH_CACHE_DIR=$VB_ROOT/cache TORCH_HOME=$VB_ROOT/torch HF_HUB_OFFLINE=1 PYTHONWARNINGS=ignore OMP_NUM_THREADS=8
 ARMS=${ARMS:-"sink3 sink3_adp3_cache deepforcing deepforcing_adp3_cache causvid_sink3 causvid_sink3_adp3_cache"}
 SRC=${SRC:-results_sf_anchor3}
 DIMS="subject_consistency background_consistency motion_smoothness dynamic_degree aesthetic_quality imaging_quality"
-mkdir -p logs/vbench results_vbench/videos results_vbench/out
+mkdir -p logs/vbench results_vbench/out $W
 echo "===== $(date '+%F %T') node $(hostname)"
 # smoke: one video, one cheap dimension
-rm -rf results_vbench/smoke && mkdir -p results_vbench/smoke/v && cp $SRC/sink3/0032.mp4 results_vbench/smoke/v/
-CUDA_VISIBLE_DEVICES=0 python sf_cc/vb_launch.py --videos_path results_vbench/smoke/v --dimension aesthetic_quality --mode long_custom_input \
-    --dev_flag --output_path results_vbench/smoke/out > logs/vbench/smoke.log 2>&1 && ls results_vbench/smoke/out/*_eval_results.json > /dev/null 2>&1 \
+rm -rf $W/smoke && mkdir -p $W/smoke/v && cp $SRC/sink3/0032.mp4 $W/smoke/v/
+CUDA_VISIBLE_DEVICES=0 python sf_cc/vb_launch.py --videos_path $W/smoke/v --dimension aesthetic_quality --mode long_custom_input \
+    --dev_flag --output_path $W/smoke/out > logs/vbench/smoke.log 2>&1 && ls $W/smoke/out/*_eval_results.json > /dev/null 2>&1 \
     && echo "SMOKE OK" || { echo "SMOKE FAILED"; grep -v Warning logs/vbench/smoke.log | tail -30; exit 1; }
 i=0
 for a in $ARMS; do
   g=$((i % 4)); i=$((i + 1))
-  ( d=results_vbench/videos/$a; rm -rf $d; mkdir -p $d
+  ( d=$W/videos/$a; rm -rf $d; mkdir -p $d
     for f in $SRC/$a/00{32..47}.mp4; do [ -s $f ] && cp $f $d/; done
     [ "$(ls $d | wc -l)" -gt 0 ] || { echo "[vbench] $a: no videos"; exit 0; }
     CUDA_VISIBLE_DEVICES=$g python sf_cc/vb_launch.py --videos_path $d --dimension $DIMS --mode long_custom_input --dev_flag \
-        --output_path results_vbench/out/$a > logs/vbench/$a.log 2>&1 && echo "[vbench] $(date '+%T') $a done" \
+        --output_path $W/out/$a > logs/vbench/$a.log 2>&1 \
+        && mkdir -p results_vbench/out/$a && cp $W/out/$a/*_eval_results.json results_vbench/out/$a/ && echo "[vbench] $(date '+%T') $a done" \
         || { echo "[vbench] $a FAILED"; grep -v Warning logs/vbench/$a.log | tail -8; } ) &
   [ $((i % 4)) -eq 0 ] && wait
 done
