@@ -20,11 +20,15 @@ ARMS=${ARMS:-"sink3 sink3_adp3_cache deepforcing deepforcing_adp3_cache causvid_
 SRC=${SRC:-results_sf_anchor3}
 DIMS="subject_consistency background_consistency motion_smoothness dynamic_degree aesthetic_quality imaging_quality"
 mkdir -p logs/vbench results_vbench/out $W
+# no internet on compute nodes: any download VBench tries must fail at once, not hang for hours
+mkdir -p $VB_ROOT/bin && printf '#!/bin/bash\necho "[offline] VBench tried to download: $*  -> rerun slurm/vbench_setup.sh" >&2\nexit 4\n' > $VB_ROOT/bin/wget && chmod +x $VB_ROOT/bin/wget
+export PATH=$VB_ROOT/bin:$PATH VB_OFFLINE=1
+[ -s $VBENCH_CACHE_DIR/aesthetic_model/emb_reader/sa_0_4_vit_l_14_linear.pth ] || { echo "aesthetic head missing: run bash slurm/vbench_setup.sh"; exit 1; }
 [ -L $VB_HOME/.cache ] && [ -L $TORCH_HOME/hub ] || { echo "run bash slurm/vbench_setup.sh first (cache links missing)"; exit 1; }
 echo "===== $(date '+%F %T') node $(hostname)"
 # smoke: one video, one cheap dimension
 rm -rf $W/smoke && mkdir -p $W/smoke/v && cp $SRC/sink3/0032.mp4 $W/smoke/v/
-CUDA_VISIBLE_DEVICES=0 python sf_cc/vb_launch.py --videos_path $W/smoke/v --dimension aesthetic_quality --mode long_custom_input \
+CUDA_VISIBLE_DEVICES=0 timeout 1200 python sf_cc/vb_launch.py --videos_path $W/smoke/v --dimension aesthetic_quality --mode long_custom_input \
     --dev_flag --output_path $W/smoke/out > logs/vbench/smoke.log 2>&1 && ls $W/smoke/out/*_eval_results.json > /dev/null 2>&1 \
     && echo "SMOKE OK" || { echo "SMOKE FAILED"; grep -v Warning logs/vbench/smoke.log | tail -30; exit 1; }
 i=0
@@ -33,7 +37,7 @@ for a in $ARMS; do
   ( d=$W/videos/$a; rm -rf $d; mkdir -p $d
     for f in $SRC/$a/00{32..47}.mp4; do [ -s $f ] && cp $f $d/; done
     [ "$(ls $d | wc -l)" -gt 0 ] || { echo "[vbench] $a: no videos"; exit 0; }
-    CUDA_VISIBLE_DEVICES=$g python sf_cc/vb_launch.py --videos_path $d --dimension $DIMS --mode long_custom_input --dev_flag \
+    CUDA_VISIBLE_DEVICES=$g timeout 5h python sf_cc/vb_launch.py --videos_path $d --dimension $DIMS --mode long_custom_input --dev_flag \
         --output_path $W/out/$a > logs/vbench/$a.log 2>&1 \
         && mkdir -p results_vbench/out/$a && cp $W/out/$a/*_eval_results.json results_vbench/out/$a/ && echo "[vbench] $(date '+%T') $a done" \
         || { echo "[vbench] $a FAILED"; grep -v Warning logs/vbench/$a.log | tail -8; } ) &

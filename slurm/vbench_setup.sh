@@ -53,6 +53,13 @@ from vbench.utils import init_submodules, CACHE_DIR
 dims = ['subject_consistency', 'background_consistency', 'motion_smoothness', 'dynamic_degree', 'aesthetic_quality', 'imaging_quality']
 try:
     init_submodules(dims); print('  OK vbench weights in', CACHE_DIR)
+    # aesthetic_quality downloads its LAION linear head lazily, at evaluation time (no internet there): fetch it now
+    import os, urllib.request
+    p = os.path.join(CACHE_DIR, 'aesthetic_model', 'emb_reader', 'sa_0_4_vit_l_14_linear.pth')
+    if not os.path.exists(p):
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        urllib.request.urlretrieve('https://raw.githubusercontent.com/LAION-AI/aesthetic-predictor/main/sa_0_4_vit_l_14_linear.pth', p)
+    print('  OK aesthetic head', os.path.getsize(p), 'bytes')
 except Exception as e:
     print('  FAILED vbench weights ->', repr(e)[:200])
 try:

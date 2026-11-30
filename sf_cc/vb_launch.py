@@ -3,6 +3,8 @@ uses it to write the split clips). VBench's own code is not modified.  Usage: py
 import os, runpy, sys
 if os.environ.get('VB_HOME'):   # VBench-Long hard-codes DreamSim's cache to ~/.cache: same dir the setup prefetched into
     os.environ['HOME'] = os.environ['VB_HOME']
+if os.environ.get('VB_OFFLINE'):   # compute nodes have no internet: a download attempt fails in seconds, not hours
+    import socket; socket.setdefaulttimeout(15)
 from fractions import Fraction
 import numpy as np, torch
 import torchvision.io as tio
