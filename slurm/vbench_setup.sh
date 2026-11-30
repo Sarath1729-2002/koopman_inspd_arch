@@ -60,6 +60,12 @@ try:
         os.makedirs(os.path.dirname(p), exist_ok=True)
         urllib.request.urlretrieve('https://raw.githubusercontent.com/LAION-AI/aesthetic-predictor/main/sa_0_4_vit_l_14_linear.pth', p)
     print('  OK aesthetic head', os.path.getsize(p), 'bytes')
+    # in this mode VBench calls clip.load('ViT-L/14') (aesthetic) and clip.load('ViT-B/32') (background, in-clip part),
+    # which download to ~/.cache/clip at evaluation time; HOME is $VB_HOME here and in the job, so fetch them now
+    import clip
+    for name in ('ViT-L/14', 'ViT-B/32'):
+        f = clip.clip._download(clip.clip._MODELS[name], os.path.expanduser('~/.cache/clip'))
+        print('  OK clip', name, f)
 except Exception as e:
     print('  FAILED vbench weights ->', repr(e)[:200])
 try:
