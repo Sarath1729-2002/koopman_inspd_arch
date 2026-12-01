@@ -64,6 +64,8 @@ GROUPS = [('CausVid 4 min', 'results_sf_long', 'causvid_sink3', ['causvid_sink3_
 GROUPS += [('Self-Forcing 120 s, third set', 'results_sf_anchor3', 'sink3', ['sink3_adp2_cache', 'sink3_adp3_cache', 'deepforcing',
                                                                              'deepforcing_adp3_cache', 'sink9', 'sink9_adp3_cache']),
            ('CausVid 120 s, third set', 'results_sf_anchor3', 'causvid_sink3', ['causvid_sink3_adp2_cache', 'causvid_sink3_adp3_cache'])]
+GROUPS += [('Self-Forcing 60 s, protocol run (prompts 48-175)', 'results_proto', 'sink3',
+            ['base', 'sink3_adp3_cache', 'deepforcing', 'deepforcing_adp3_cache'])]
 GROUPS[0][3].extend(['causvid_sink3_adp2', 'causvid_sink3_adp3_cache']); GROUPS[1][3].extend(['sink3_adp2', 'sink3_adp3_cache'])
 GROUPS[8][3].extend(['sink3_adp3_cache_sw_rf', 'sink3_adp3_cache_sw_rf8', 'sink3_adp3_cache_sw_rf16', 'sink3_adp2_cache_sw_rf8'])
 KEYS = ['subject', 'aes', 'aes_last', 'dynamic', 'colour', 'motion', 'seam', 'clip_late', 'clip2_late', 'adj']
