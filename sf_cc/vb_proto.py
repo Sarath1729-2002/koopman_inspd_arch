@@ -52,8 +52,8 @@ def load(root):
                     y = scale(d, float(e['video_results']))
                     if m.group(2):
                         P['clips'].setdefault(d, {})[int(m.group(2))] = y
-                    else:
-                        P['long'][d] = y
+                    else:   # VBench-Long's per-video list: one entry per clip in custom mode (its path parsing), so average
+                        P['long'].setdefault(d, []).append(y)
                         if isinstance(e.get('clip2clip_score'), (int, float)):
                             P['c2c'][d] = float(e['clip2clip_score'])
     return A
@@ -62,10 +62,10 @@ def load(root):
 def per_video(P):
     o = {}
     for d in DIMS:
-        if d in P['long']:
-            o[d] = P['long'][d]
-        elif d in P['clips']:
+        if d in P['clips']:                 # per-clip dims: mean over the video's clips (= VBench-Long's per-video score)
             o[d] = float(np.mean(list(P['clips'][d].values())))
+        elif d in P['long']:                # consistency dims: VBench's fused score, averaged over its per-video entries
+            o[d] = float(np.mean(P['long'][d]))
     if all(d in o for d in DIMS):
         o['quality6'] = 100 * sum(WT[d] * (o[d] - NORM[d][0]) / (NORM[d][1] - NORM[d][0]) for d in DIMS) / sum(WT.values())
     im = P['clips'].get('imaging_quality')
