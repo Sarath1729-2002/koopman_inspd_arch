@@ -27,7 +27,7 @@ if __name__ == '__main__':
     ap.add_argument('--conds', default='T4,T6,T6_freeze,T6_anchor')
     ap.add_argument('--n_fit', type=int, default=256); ap.add_argument('--bs', type=int, default=16)
     ap.add_argument('--data', default='data_lcot/test.jsonl'); ap.add_argument('--train', default='data_lcot/train.jsonl')
-    ap.add_argument('--gen_n', type=int, default=400); ap.add_argument('--max_new', type=int, default=160)
+    ap.add_argument('--gen_n', type=int, default=400); ap.add_argument('--q_start', type=int, default=-1, help='first test question (default: the last gen_n)'); ap.add_argument('--max_new', type=int, default=160)
     ap.add_argument('--out', default='results_rdiag'); ap.add_argument('--tag', default='')
     ap.add_argument('--smoke', action='store_true')
     a = ap.parse_args()
@@ -98,7 +98,9 @@ if __name__ == '__main__':
 
     tr = [json.loads(l) for l in open(a.train)][:3]
     shot = ''.join(f"Question: {r['question']}\nAnswer: {' '.join(r['steps'])}\n### {r['answer']}\n\n" for r in tr)
-    qs = [json.loads(l) for l in open(a.data)][-a.gen_n:]
+    allq = [json.loads(l) for l in open(a.data)]
+    qs = allq[-a.gen_n:] if a.q_start < 0 else allq[a.q_start:a.q_start + a.gen_n]
+    print(f'[odepth] {len(qs)} questions ({"last" if a.q_start < 0 else "from " + str(a.q_start)})', flush=True)
 
     @torch.no_grad()
     def greedy(model, prompts, kind, beta, T):
